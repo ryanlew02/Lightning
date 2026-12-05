@@ -498,6 +498,7 @@ public class Lightning : MonoBehaviour
 
     //activate a cell for lightning
     void ActivateCell(int x, int y)
+
     {
         cells[y, x].ionLevel = 1f;
         cells[y, x].isActive = true;
@@ -505,6 +506,7 @@ public class Lightning : MonoBehaviour
         cells[y, x].electricPotential = channelPotential;
     }
 
+    //loops through all cells and examines the active cells neighbors
     List<GrowthCandidate> GetGrowthCandidates()
     {
         List<GrowthCandidate> candidates = new();
