@@ -6,6 +6,7 @@ using NUnit.Framework.Constraints;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 public class Lightning : MonoBehaviour
 {
@@ -38,6 +39,12 @@ public class Lightning : MonoBehaviour
     Color neutral  = new Color(0.05f, 0.05f, 0.08f); // Near black
     Color positive = new Color(1.0f, 0.15f, 0.1f); // Red
     Color borderColor = new Color(0.27f, 0.33f, 0.41f); // Slate Gray
+
+    //fields having to do with lightning
+    private float channelPotential;
+    private float eta = 2f;
+    private float propagationThreshold = 100000f;
+    private bool lightningGrowing = false;
 
     public enum ViewMode
     {
@@ -83,6 +90,21 @@ public class Lightning : MonoBehaviour
         }
     }
     
+    struct GrowthCandidate
+    {
+        public int x;
+        public int y;
+        public float weight;
+    }
+
+    private readonly UnityEngine.Vector2Int[] directions =
+    {
+        new(0, 1),
+        new(0, -1),
+        new(1, 0),
+        new(-1, 0)
+    };
+
     //runs once at the start of the program
     void Start()
     {
@@ -468,7 +490,60 @@ public class Lightning : MonoBehaviour
 
         leaderTip = new (bestX, bestY);
 
+        lightningGrowing = true;
+
         //Debug.Log($"Lightning started at {bestX}, {bestY}, level: {maxField:E2}");
 
+    }
+
+    //activate a cell for lightning
+    void ActivateCell(int x, int y)
+    {
+        cells[y, x].ionLevel = 1f;
+        cells[y, x].isActive = true;
+        cells[y, x].fixedPotential = true;
+        cells[y, x].electricPotential = channelPotential;
+    }
+
+    List<GrowthCandidate> GetGrowthCandidates()
+    {
+        List<GrowthCandidate> candidates = new();
+
+        for (int y = 1; y < HEIGHT; y++)
+        {
+            for (int x = 1; x < WIDTH; x++)
+            {
+                if (!cells[y, x].isActive) continue;
+
+                foreach (var direction in directions)
+                {
+                    int nx = x + direction.x;
+                    int ny = y + direction.y;
+
+                    if (nx < 1 || nx >= WIDTH - 1 || ny < 1 || ny >= HEIGHT - 1) continue;
+
+                    if (cells[ny, nx].isActive) continue;
+
+                    float potentialDifference = Mathf.Abs(
+                        cells[ny, nx].electricPotential - cells[y, x].electricPotential
+                    );
+
+                    float field = potentialDifference / CELL_SIZE;
+
+                    if (field <= propagationThreshold) continue;
+
+                    float weight = Mathf.Pow((field - propagationThreshold) / propagationThreshold, eta);
+
+                    candidates.Add(new GrowthCandidate
+                    {
+                        x = nx,
+                        y = ny,
+                        weight = weight
+                    });
+                }
+            }
+        }
+
+        return candidates;
     }
 }
