@@ -43,7 +43,7 @@ public class Lightning : MonoBehaviour
     //fields having to do with lightning
     private float channelPotential;
     private float eta = 2f;
-    private float propagationThreshold = 100000f;
+    private float propagationThreshold = 10000f;
     private bool lightningGrowing = false;
 
     public enum ViewMode
@@ -110,7 +110,7 @@ public class Lightning : MonoBehaviour
     {
         GenerateInitialConditions();
 
-        SolvePotentialsAndCalculateElectricField();
+        SolvePotentialsAndCalculateElectricField(5000);
 
         UpdateIonization();
 
@@ -124,6 +124,11 @@ public class Lightning : MonoBehaviour
     //runs every frame
     void Update()
     {
+        if (lightningGrowing)
+        {
+            GrowLightning();
+        }
+
         Render();
     }
 
@@ -281,9 +286,9 @@ public class Lightning : MonoBehaviour
     }
 
     //calculate air cells potentials
-    void SolvePotentials()
+    void SolvePotentials(int maxIterations = 5000)
     {
-        const int maxIterations = 5000;
+
         const float tolerance = 0.1f;
         for (int iteration = 0; iteration < maxIterations; iteration++)
         {
@@ -329,9 +334,9 @@ public class Lightning : MonoBehaviour
     }
 
     //solve potentials and calculate electric field
-    void SolvePotentialsAndCalculateElectricField()
+    void SolvePotentialsAndCalculateElectricField(int maxIterations = 5000)
     {
-        SolvePotentials();
+        SolvePotentials(maxIterations);
         CalculateElectricField();
     }
 
@@ -485,8 +490,9 @@ public class Lightning : MonoBehaviour
             return;
         }
 
-        cells[bestY, bestX].ionLevel = 1f;
-        cells[bestY, bestX].isActive = true;
+        channelPotential = cells[bestY, bestX].electricPotential;
+
+        ActivateCell(bestX, bestY);
 
         leaderTip = new (bestX, bestY);
 
@@ -536,6 +542,16 @@ public class Lightning : MonoBehaviour
 
                     float weight = Mathf.Pow((field - propagationThreshold) / propagationThreshold, eta);
 
+                    if (direction.y == -1)
+                    {
+                        weight *= 3f;
+                    }
+                    if (direction.y == 1)
+                    {
+                        weight *= 0.5f;
+                    }
+
+
                     candidates.Add(new GrowthCandidate
                     {
                         x = nx,
@@ -547,5 +563,52 @@ public class Lightning : MonoBehaviour
         }
 
         return candidates;
+    }
+
+    GrowthCandidate SelectCandidate(List<GrowthCandidate> candidates)
+    {
+        float totalWeight = 0f;
+
+        foreach (var candidate in candidates)
+        {
+            totalWeight += candidate.weight;
+        }
+
+        float random = UnityEngine.Random.Range(0f, totalWeight);
+
+        foreach (var candidate in candidates)
+        {
+            random -= candidate.weight;
+
+            if (random <= 0f) return candidate;
+        }
+
+        return candidates[candidates.Count - 1];
+    }
+
+    void GrowLightning()
+    {
+        List<GrowthCandidate> candidates = GetGrowthCandidates();
+
+        if (candidates.Count == 0)
+        {
+            lightningGrowing = false;
+            Debug.Log("NO LIGHTNING :(");
+            return;
+        }
+
+        GrowthCandidate selected = SelectCandidate(candidates);
+
+        if (cells[selected.y, selected.x].fixedPotential) //ground
+        {
+            cells[selected.y, selected.x].isActive = true;
+            lightningGrowing = false;
+            Debug.Log("YAY, WE HIT GROUND");
+            return;
+        }
+
+        ActivateCell(selected.x, selected.y);
+
+        SolvePotentialsAndCalculateElectricField(50);
     }
 }
