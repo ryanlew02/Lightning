@@ -161,7 +161,7 @@ public class Lightning : MonoBehaviour
         float middleNegative = -1.2e-9f * 
             Gaussian(x, y, middleX, 110f, 48f, 13f); //experimental
 
-        float lowerPositive = 0.9e-9f * 
+        float lowerPositive = 0.1e-9f * 
             Gaussian(x, y, bottomX, 70f, 28f, 9f); //experimental
 
         
@@ -544,7 +544,7 @@ public class Lightning : MonoBehaviour
 
                     if (direction.y == -1)
                     {
-                        weight *= 3f;
+                        weight *= 6f;
                     }
                     if (direction.y == 1)
                     {
